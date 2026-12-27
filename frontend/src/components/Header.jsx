@@ -1,22 +1,107 @@
-import React from 'react';
-import { Link } from 'react-router-dom';
-import { ShieldCheck, Search } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { Link, NavLink, useLocation } from 'react-router-dom';
+import {
+  ShieldCheck,
+  Menu,
+  X,
+  FileSearch,
+  PackagePlus,
+  Home,
+  ScrollText,
+} from 'lucide-react';
 
 export function Header() {
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const location = useLocation();
+
+  useEffect(() => {
+    setMobileOpen(false);
+  }, [location.pathname]);
+
   return (
-    <header className="site-header">
+    <header className="site-header" role="banner">
       <div className="header-inner">
-        <Link to="/" className="brand-link" aria-label="Campus Find Home">
-          <div className="brand-logo-icon">
-            <Search size={20} />
+        <Link to="/" className="brand-link" aria-label="CampusFind Home">
+          <div className="brand-crest" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round">
+              <path d="M3 7a2 2 0 0 1 2-2h4.2l2 2.4H19a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z" />
+              <circle cx="12" cy="13.5" r="2.75" />
+            </svg>
           </div>
-          <span>Campus Find</span>
+          <div className="brand-title-wrap">
+            <span className="brand-title">CampusFind</span>
+            <span className="brand-subtitle">Campus Casebook</span>
+          </div>
         </Link>
-        <div className="privacy-badge">
-          <ShieldCheck size={14} />
-          <span>Privacy-First Portal</span>
+
+        <nav className="header-nav-desktop" aria-label="Primary Navigation">
+          <NavLink
+            to="/"
+            end
+            className={({ isActive }) => `header-nav-link ${isActive ? 'is-active' : ''}`}
+          >
+            Overview
+          </NavLink>
+          <NavLink
+            to="/report-lost"
+            className={({ isActive }) => `header-nav-link ${isActive ? 'is-active' : ''}`}
+          >
+            Lost
+          </NavLink>
+          <NavLink
+            to="/report-found"
+            className={({ isActive }) => `header-nav-link ${isActive ? 'is-active' : ''}`}
+          >
+            Found
+          </NavLink>
+          <NavLink
+            to="/rules"
+            className={({ isActive }) => `header-nav-link ${isActive ? 'is-active' : ''}`}
+          >
+            Rules
+          </NavLink>
+        </nav>
+
+        <div className="header-right">
+          <div className="confidential-badge" title="No public listings">
+            <span className="live-dot" aria-hidden="true" />
+            <ShieldCheck size={13} aria-hidden="true" />
+            <span>Private</span>
+          </div>
+
+          <button
+            type="button"
+            className="mobile-menu-btn"
+            onClick={() => setMobileOpen((prev) => !prev)}
+            aria-expanded={mobileOpen}
+            aria-controls="mobile-nav-drawer"
+            aria-label={mobileOpen ? 'Close menu' : 'Open menu'}
+          >
+            {mobileOpen ? <X size={19} aria-hidden="true" /> : <Menu size={19} aria-hidden="true" />}
+          </button>
         </div>
       </div>
+
+      {mobileOpen && (
+        <nav id="mobile-nav-drawer" className="mobile-nav-drawer animate-fade-in" aria-label="Mobile Navigation">
+          <NavLink to="/" end className={({ isActive }) => `mobile-nav-link ${isActive ? 'is-active' : ''}`}>
+            <Home size={16} aria-hidden="true" />
+            <span>Overview</span>
+          </NavLink>
+          <NavLink to="/report-lost" className={({ isActive }) => `mobile-nav-link ${isActive ? 'is-active' : ''}`}>
+            <FileSearch size={16} aria-hidden="true" />
+            <span>I Lost Something</span>
+          </NavLink>
+          <NavLink to="/report-found" className={({ isActive }) => `mobile-nav-link ${isActive ? 'is-active' : ''}`}>
+            <PackagePlus size={16} aria-hidden="true" />
+            <span>I Found Something</span>
+          </NavLink>
+          <NavLink to="/rules" className={({ isActive }) => `mobile-nav-link ${isActive ? 'is-active' : ''}`}>
+            <ScrollText size={16} aria-hidden="true" />
+            <span>Rules &amp; Guidelines</span>
+          </NavLink>
+        </nav>
+      )}
     </header>
   );
 }
