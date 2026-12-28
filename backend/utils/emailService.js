@@ -108,7 +108,105 @@ function isEmailProviderConfigured() {
   return null;
 }
 
-async function sendOtpEmail({ to, code, purpose, expiresMinutes = 10 }) {
+function escapeHtml(str) {
+  return String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+const STATUS_EMAIL_COPY = {
+  potential_match: {
+    subjectPrefix: 'Potential Match Found',
+    headline: 'A potential match was found',
+    body: 'Campus staff have identified a found item that may match your lost item report. Please check with the Lost & Found desk to help confirm ownership.',
+  },
+  awaiting_verification: {
+    subjectPrefix: 'Verification Required',
+    headline: 'Ownership verification needed',
+    body: 'Your lost item case is awaiting ownership verification. Please visit or contact the Campus Lost & Found desk with your student ID and proof of ownership.',
+  },
+  ready_for_handover: {
+    subjectPrefix: 'Ready for Handover',
+    headline: 'Your item is ready for pickup',
+    body: 'Your lost item has been matched and verified. Please visit the Campus Lost & Found desk with your student ID to collect it.',
+  },
+};
+
+function buildCaseStatusEmailContent({ recipientName, referenceNumber, itemName, status }) {
+  const meta = STATUS_EMAIL_COPY[status] || {
+    subjectPrefix: 'Case Update',
+    headline: 'Your case status was updated',
+    body: 'There is an update on your lost item report. Please check with the Campus Lost & Found desk.',
+  };
+  const refLabel = referenceNumber || 'your case';
+  const itemLabel = itemName || 'your reported item';
+  const subject = `CampusFind — ${meta.subjectPrefix} (${refLabel})`;
+
+  const text = [
+    `Hello ${recipientName || 'Student'},`,
+    '',
+    `${meta.headline} for "${itemLabel}" (${refLabel}).`,
+    '',
+    meta.body,
+    '',
+    'This is an automated message from CampusFind.',
+  ].join('\n');
+
+  const html = `
+  <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 520px; margin: 0 auto; background: #fcf9f1; border: 1px solid #d7ded2; border-top: 4px solid #1e594f; border-radius: 10px; padding: 28px;">
+    <p style="font-family: monospace; font-size: 11px; letter-spacing: 0.08em; color: #7c4b10; margin: 0 0 6px;">CAMPUSFIND &middot; ${escapeHtml(refLabel)}</p>
+    <h1 style="font-family: Georgia, serif; font-size: 22px; color: #1a2822; margin: 0 0 12px;">${escapeHtml(meta.headline)}</h1>
+    <p style="font-size: 14px; color: #435249; line-height: 1.5; margin: 0 0 12px;">
+      Hello ${escapeHtml(recipientName || 'Student')},
+    </p>
+    <p style="font-size: 14px; color: #435249; line-height: 1.5; margin: 0 0 14px;">
+      Regarding <strong>${escapeHtml(itemLabel)}</strong> (${escapeHtml(refLabel)}): ${escapeHtml(meta.body)}
+    </p>
+    <p style="font-size: 12px; color: #526158; line-height: 1.5; margin: 0;">
+      Please bring your student ID when visiting the Campus Lost &amp; Found desk.
+    </p>
+  </div>`;
+
+  return { subject, text, html };
+}
+
+function buildCaseResolvedEmailContent({ recipientName, referenceNumber, itemName, resolvedCategory }) {
+  const refLabel = referenceNumber || 'your case';
+  const itemLabel = itemName || 'your reported item';
+  const subject = `CampusFind — Item Matched & Case Resolved (${refLabel})`;
+
+  const text = [
+    `Hello ${recipientName || 'Student'},`,
+    '',
+    `Your lost item report for "${itemLabel}" (${refLabel}${resolvedCategory ? `, ${resolvedCategory}` : ''}) has been matched and marked as resolved.`,
+    '',
+    'In accordance with CampusFind privacy policy, your personal report details and uploaded photos have been permanently purged.',
+    '',
+    'Thank you for using CampusFind.',
+  ].join('\n');
+
+  const html = `
+  <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 520px; margin: 0 auto; background: #fcf9f1; border: 1px solid #d7ded2; border-top: 4px solid #1e594f; border-radius: 10px; padding: 28px;">
+    <p style="font-family: monospace; font-size: 11px; letter-spacing: 0.08em; color: #7c4b10; margin: 0 0 6px;">CAMPUSFIND &middot; ${escapeHtml(refLabel)}</p>
+    <h1 style="font-family: Georgia, serif; font-size: 22px; color: #1a2822; margin: 0 0 12px;">Case resolved</h1>
+    <p style="font-size: 14px; color: #435249; line-height: 1.5; margin: 0 0 12px;">
+      Hello ${escapeHtml(recipientName || 'Student')},
+    </p>
+    <p style="font-size: 14px; color: #435249; line-height: 1.5; margin: 0 0 14px;">
+      Your lost item report for <strong>${escapeHtml(itemLabel)}</strong> (${escapeHtml(refLabel)}) has been matched and resolved.
+    </p>
+    <p style="font-size: 12px; color: #526158; line-height: 1.5; margin: 0;">
+      In accordance with CampusFind&rsquo;s privacy guarantee, your personal report details and uploaded photos have been permanently deleted.
+    </p>
+  </div>`;
+
+  return { subject, text, html };
+}
+
+async function sendEmail({ to, subject, text, html, devLabel = 'EMAIL' }) {
   const provider = isEmailProviderConfigured();
   if (!provider) {
     const err = new Error('Email verification service is not configured.');
@@ -116,24 +214,60 @@ async function sendOtpEmail({ to, code, purpose, expiresMinutes = 10 }) {
     throw err;
   }
 
-  const content = buildOtpEmailContent({ code, purpose, expiresMinutes });
-
   if (provider === 'resend') {
-    return sendViaResend({ to, ...content });
+    return sendViaResend({ to, subject, text, html });
   }
 
   if (provider === 'smtp') {
-    return sendViaSmtp({ to, ...content });
+    return sendViaSmtp({ to, subject, text, html });
   }
 
-  // Explicit local development mode only (never in production)
-  console.log(`[OTP_DEV_MODE] ${purpose.toUpperCase()} OTP for ${to}: ${code} (expires in ${expiresMinutes}m)`);
+  console.log(`[OTP_DEV_MODE] ${devLabel} for ${to}: ${subject}`);
   return { provider: 'dev_console' };
+}
+
+async function sendOtpEmail({ to, code, purpose, expiresMinutes = 10 }) {
+  const content = buildOtpEmailContent({ code, purpose, expiresMinutes });
+  return sendEmail({
+    to,
+    ...content,
+    devLabel: `${purpose.toUpperCase()} OTP (${code}, expires in ${expiresMinutes}m)`,
+  });
+}
+
+async function sendCaseStatusNotificationEmail({ to, recipientName, referenceNumber, itemName, status }) {
+  if (!to || !STATUS_EMAIL_COPY[status] || !isEmailProviderConfigured()) {
+    return { sent: false, reason: 'skipped' };
+  }
+  const content = buildCaseStatusEmailContent({ recipientName, referenceNumber, itemName, status });
+  const result = await sendEmail({
+    to,
+    ...content,
+    devLabel: `CASE_STATUS(${status})`,
+  });
+  return { sent: true, ...result };
+}
+
+async function sendCaseResolvedNotificationEmail({ to, recipientName, referenceNumber, itemName, resolvedCategory }) {
+  if (!to || !isEmailProviderConfigured()) {
+    return { sent: false, reason: 'skipped' };
+  }
+  const content = buildCaseResolvedEmailContent({ recipientName, referenceNumber, itemName, resolvedCategory });
+  const result = await sendEmail({
+    to,
+    ...content,
+    devLabel: 'CASE_RESOLVED',
+  });
+  return { sent: true, ...result };
 }
 
 module.exports = {
   sendOtpEmail,
+  sendCaseStatusNotificationEmail,
+  sendCaseResolvedNotificationEmail,
   isEmailProviderConfigured,
   buildOtpEmailContent,
+  buildCaseStatusEmailContent,
+  buildCaseResolvedEmailContent,
 };
 

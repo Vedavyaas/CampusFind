@@ -17,6 +17,10 @@ const {
   supportsTransactions,
   safeUnlinkMedia,
 } = require('../utils/security');
+const {
+  buildCaseStatusEmailContent,
+  buildCaseResolvedEmailContent,
+} = require('../utils/emailService');
 
 describe('Security & utility helpers', () => {
   it('generates distinct formatted reference numbers for lost and found', () => {
@@ -136,6 +140,27 @@ describe('Security & utility helpers', () => {
     const d1 = createAuditDigest('507f1f77bcf86cd799439011', '507f1f77bcf86cd799439012');
     assert.match(d1, /^[0-9A-F]{12}$/);
     assert.equal(d1, createAuditDigest('507f1f77bcf86cd799439011', '507f1f77bcf86cd799439012'));
+  });
+
+  it('builds escaped status and resolved notification emails', () => {
+    const statusMail = buildCaseStatusEmailContent({
+      recipientName: 'Jeevan <script>',
+      referenceNumber: 'CF-L-26ABC123',
+      itemName: 'Wallet & Keys',
+      status: 'potential_match',
+    });
+    assert.match(statusMail.subject, /Potential Match Found.*CF-L-26ABC123/);
+    assert.ok(!statusMail.html.includes('<script>'));
+    assert.ok(statusMail.html.includes('&lt;script&gt;'));
+
+    const resolvedMail = buildCaseResolvedEmailContent({
+      recipientName: 'Jeevan',
+      referenceNumber: 'CF-L-26ABC123',
+      itemName: 'Wallet',
+      resolvedCategory: 'Accessories & Jewellery',
+    });
+    assert.match(resolvedMail.subject, /Case Resolved.*CF-L-26ABC123/);
+    assert.match(resolvedMail.text, /permanently purged/);
   });
 });
 
