@@ -13,6 +13,7 @@ import {
 export function Header() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const location = useLocation();
+  const isAdminRoute = location.pathname.startsWith('/admin');
 
   useEffect(() => {
     setMobileOpen(false);
@@ -34,33 +35,35 @@ export function Header() {
           </div>
         </Link>
 
-        <nav className="header-nav-desktop" aria-label="Primary Navigation">
-          <NavLink
-            to="/"
-            end
-            className={({ isActive }) => `header-nav-link ${isActive ? 'is-active' : ''}`}
-          >
-            Overview
-          </NavLink>
-          <NavLink
-            to="/report-lost"
-            className={({ isActive }) => `header-nav-link ${isActive ? 'is-active' : ''}`}
-          >
-            Lost
-          </NavLink>
-          <NavLink
-            to="/report-found"
-            className={({ isActive }) => `header-nav-link ${isActive ? 'is-active' : ''}`}
-          >
-            Found
-          </NavLink>
-          <NavLink
-            to="/rules"
-            className={({ isActive }) => `header-nav-link ${isActive ? 'is-active' : ''}`}
-          >
-            Rules
-          </NavLink>
-        </nav>
+        {!isAdminRoute && (
+          <nav className="header-nav-desktop" aria-label="Primary Navigation">
+            <NavLink
+              to="/"
+              end
+              className={({ isActive }) => `header-nav-link ${isActive ? 'is-active' : ''}`}
+            >
+              Overview
+            </NavLink>
+            <NavLink
+              to="/report-lost"
+              className={({ isActive }) => `header-nav-link ${isActive ? 'is-active' : ''}`}
+            >
+              Lost
+            </NavLink>
+            <NavLink
+              to="/report-found"
+              className={({ isActive }) => `header-nav-link ${isActive ? 'is-active' : ''}`}
+            >
+              Found
+            </NavLink>
+            <NavLink
+              to="/rules"
+              className={({ isActive }) => `header-nav-link ${isActive ? 'is-active' : ''}`}
+            >
+              Rules
+            </NavLink>
+          </nav>
+        )}
 
         <div className="header-right">
           <div className="confidential-badge" title="No public listings">
@@ -69,20 +72,22 @@ export function Header() {
             <span>Private</span>
           </div>
 
-          <button
-            type="button"
-            className="mobile-menu-btn"
-            onClick={() => setMobileOpen((prev) => !prev)}
-            aria-expanded={mobileOpen}
-            aria-controls="mobile-nav-drawer"
-            aria-label={mobileOpen ? 'Close menu' : 'Open menu'}
-          >
-            {mobileOpen ? <X size={19} aria-hidden="true" /> : <Menu size={19} aria-hidden="true" />}
-          </button>
+          {!isAdminRoute && (
+            <button
+              type="button"
+              className="mobile-menu-btn"
+              onClick={() => setMobileOpen((prev) => !prev)}
+              aria-expanded={mobileOpen}
+              aria-controls="mobile-nav-drawer"
+              aria-label={mobileOpen ? 'Close menu' : 'Open menu'}
+            >
+              {mobileOpen ? <X size={19} aria-hidden="true" /> : <Menu size={19} aria-hidden="true" />}
+            </button>
+          )}
         </div>
       </div>
 
-      {mobileOpen && (
+      {!isAdminRoute && mobileOpen && (
         <nav id="mobile-nav-drawer" className="mobile-nav-drawer animate-fade-in" aria-label="Mobile Navigation">
           <NavLink to="/" end className={({ isActive }) => `mobile-nav-link ${isActive ? 'is-active' : ''}`}>
             <Home size={16} aria-hidden="true" />
