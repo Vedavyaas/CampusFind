@@ -31,7 +31,7 @@ function verifyAdminToken(req, res, next) {
   }
 
   jwt.verify(token, secret, { algorithms: ['HS256'] }, (err, decoded) => {
-    if (err || !decoded || decoded.role !== 'admin') {
+    if (err || !decoded || (decoded.role !== 'admin' && decoded.role !== 'master_admin')) {
       return res.status(401).json({
         status: 'fail',
         message: 'Unauthorized: Invalid or expired token',

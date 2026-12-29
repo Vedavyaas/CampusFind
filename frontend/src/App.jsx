@@ -1,7 +1,6 @@
 import React from 'react';
 import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { Header } from './components/Header';
-import { Footer } from './components/Footer';
 import { LandingPage } from './pages/LandingPage';
 import { LostReportPage } from './pages/LostReportPage';
 import { FoundQueryPage } from './pages/FoundQueryPage';
@@ -9,14 +8,12 @@ import { SuccessPage } from './pages/SuccessPage';
 import { RulesPage } from './pages/RulesPage';
 import { AdminLoginPage } from './pages/AdminLoginPage';
 import { AdminDashboardPage } from './pages/AdminDashboardPage';
+import { MasterAdminPage } from './pages/MasterAdminPage';
 import { ProtectedRoute } from './components/ProtectedRoute';
 
 export function App() {
   const location = useLocation();
   const isDashboard = location.pathname.startsWith('/admin/dashboard');
-  const normalizedPath = location.pathname.replace(/\/+$/, '').toLowerCase();
-  const hideFooter =
-    normalizedPath === '/report-lost' || normalizedPath === '/report-found';
 
   return (
     <div className="app-container">
@@ -46,11 +43,18 @@ export function App() {
               </ProtectedRoute>
             }
           />
+          <Route
+            path="/admin/master"
+            element={
+              <ProtectedRoute>
+                <MasterAdminPage />
+              </ProtectedRoute>
+            }
+          />
 
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </main>
-      {!hideFooter && <Footer />}
     </div>
   );
 }

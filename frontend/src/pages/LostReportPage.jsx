@@ -4,13 +4,11 @@ import { FormField } from '../components/FormField';
 import { FileUpload } from '../components/FileUpload';
 import { Button } from '../components/Button';
 import { ErrorMessage } from '../components/ErrorMessage';
-import { WhatHappensNext } from '../components/WhatHappensNext';
 import { FormSectionIndicator } from '../components/FormSectionIndicator';
 import { EmailOtpVerification } from '../components/EmailOtpVerification';
 import { submitLostReport, extractErrorMessage } from '../api/apiClient';
 import {
   ITEM_CATEGORIES,
-  QUICK_LOCATIONS,
   validateEmail,
   validatePhone,
   validateImageFile,
@@ -235,10 +233,6 @@ export function LostReportPage() {
           <ArrowLeft size={16} aria-hidden="true" />
           <span>Back</span>
         </Link>
-        <span className="status-badge status-submitted">
-          <ShieldCheck size={12} aria-hidden="true" />
-          <span>Private</span>
-        </span>
       </div>
 
       <div className="form-main-card form-main-card-lost">
@@ -344,22 +338,6 @@ export function LostReportPage() {
                 <FormField id="approxLostTime" label="Approximate time" type="datetime-local" value={formData.approxLostTime} onChange={handleChange} error={errors.approxLostTime} required max={getMaxLocalDateTime()} disabled={isSubmitting} />
                 <div>
                   <FormField id="approxLostLocation" label="Location" value={formData.approxLostLocation} onChange={handleChange} error={errors.approxLostLocation} required maxLength={240} placeholder="Library, 2nd floor" disabled={isSubmitting} />
-                  <div className="quick-chips-row" role="group" aria-label="Quick campus locations">
-                    {QUICK_LOCATIONS.map((loc) => (
-                      <button
-                        key={loc}
-                        type="button"
-                        className={`quick-chip ${formData.approxLostLocation === loc ? 'is-selected' : ''}`}
-                        onClick={() => {
-                          setFormData((prev) => ({ ...prev, approxLostLocation: loc }));
-                          if (errors.approxLostLocation) setErrors((prev) => ({ ...prev, approxLostLocation: '' }));
-                        }}
-                        disabled={isSubmitting}
-                      >
-                        {loc}
-                      </button>
-                    ))}
-                  </div>
                 </div>
               </div>
             </section>
@@ -384,7 +362,6 @@ export function LostReportPage() {
               />
             </section>
 
-            <WhatHappensNext variant="lost" />
 
             <div className="rules-agree-wrap">
               <label className={`rules-agree-box ${errors.acceptedRules ? 'has-error' : ''}`} htmlFor="acceptedRules">
@@ -403,7 +380,7 @@ export function LostReportPage() {
                   <Link to="/rules" target="_blank" rel="noopener noreferrer" className="rules-agree-link">
                     Rules &amp; Guidelines
                   </Link>{' '}
-                  for requesting a lost item.
+                  for requesting a lost item.<span style={{ color: 'var(--danger)' }} aria-hidden="true"> *</span>
                 </span>
               </label>
               {errors.acceptedRules && (

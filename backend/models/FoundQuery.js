@@ -73,7 +73,7 @@ const foundQuerySchema = new mongoose.Schema(
     status: {
       type: String,
       enum: FOUND_QUERY_STATUSES,
-      default: 'pending',
+      default: 'under_review',
     },
     internalNotes: {
       type: String,

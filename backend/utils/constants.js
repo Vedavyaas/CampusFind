@@ -15,44 +15,32 @@ const ITEM_CATEGORIES = [
 ];
 
 const LOST_REPORT_STATUSES = [
-  'active', // Legacy default — displayed as "Submitted"
   'under_review',
-  'potential_match',
-  'awaiting_verification',
   'ready_for_handover',
-  'resolved',
+  'closed',
   'rejected',
 ];
 
 const FOUND_QUERY_STATUSES = [
-  'pending', // Legacy default — displayed as "Submitted"
   'under_review',
-  'potential_match',
-  'awaiting_verification',
   'ready_for_handover',
-  'resolved',
+  'closed',
   'rejected',
 ];
 
 const OPEN_LOST_STATUSES = [
-  'active',
   'under_review',
-  'potential_match',
-  'awaiting_verification',
   'ready_for_handover',
 ];
 
 const OPEN_FOUND_STATUSES = [
-  'pending',
   'under_review',
-  'potential_match',
-  'awaiting_verification',
   'ready_for_handover',
 ];
 
-// Statuses allowed via PATCH (cannot directly mark 'resolved' — must use POST /api/admin/resolve)
-const PATCHABLE_LOST_STATUSES = OPEN_LOST_STATUSES.concat(['rejected']);
-const PATCHABLE_FOUND_STATUSES = OPEN_FOUND_STATUSES.concat(['rejected']);
+// Statuses allowed via PATCH
+const PATCHABLE_LOST_STATUSES = ['under_review', 'ready_for_handover', 'closed', 'rejected'];
+const PATCHABLE_FOUND_STATUSES = ['under_review', 'ready_for_handover', 'closed', 'rejected'];
 
 const MAX_UPLOAD_BYTES = 5 * 1024 * 1024; // 5 MB
 

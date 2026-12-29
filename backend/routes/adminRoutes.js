@@ -7,6 +7,7 @@ const { createRateLimiter } = require('../middleware/rateLimit');
 const LostReport = require('../models/LostReport');
 const FoundQuery = require('../models/FoundQuery');
 const AuditLog = require('../models/AuditLog');
+const Admin = require('../models/Admin');
 const { uploadDir } = require('../middleware/upload');
 const {
   OPEN_LOST_STATUSES,
@@ -19,6 +20,7 @@ const {
 } = require('../utils/constants');
 const {
   safeStringEqual,
+  hashPassword,
   verifyAdminPassword,
   isSafeFilename,
   resolveSafeUploadPath,
@@ -28,10 +30,6 @@ const {
   supportsTransactions,
   safeUnlinkMedia,
 } = require('../utils/security');
-const {
-  sendCaseStatusNotificationEmail,
-  sendCaseResolvedNotificationEmail,
-} = require('../utils/emailService');
 
 const router = express.Router();
 
@@ -168,19 +166,14 @@ function parsePagination(query) {
 
 /**
  * POST /api/admin/login
- * Fail-closed: never falls back to hardcoded default credentials.
- * Supports ADMIN_PASSWORD_HASH (scrypt) or ADMIN_PASSWORD env var with constant-time comparison.
+ * Authenticates admin against the MongoDB Admin collection using scrypt password hashes.
  */
-router.post('/login', loginLimiter, (req, res) => {
+router.post('/login', loginLimiter, async (req, res) => {
   const { username, password } = req.body || {};
-
-  const expectedUsername = process.env.ADMIN_USERNAME;
-  const passwordHash = process.env.ADMIN_PASSWORD_HASH;
-  const plainPassword = process.env.ADMIN_PASSWORD;
   const secret = process.env.JWT_SECRET;
 
-  if (!expectedUsername || (!passwordHash && !plainPassword) || !secret) {
-    console.error('Admin authentication environment variables are not fully configured.');
+  if (!secret) {
+    console.error('JWT_SECRET environment variable is not configured.');
     return res.status(500).json({
       status: 'error',
       message: 'Authentication service is not configured.',
@@ -194,37 +187,44 @@ router.post('/login', loginLimiter, (req, res) => {
     });
   }
 
-  const usernameValid = safeStringEqual(username.trim(), expectedUsername);
-  const passwordCheck = verifyAdminPassword(password, { passwordHash, plainPassword });
+  try {
+    const admin = await Admin.findOne({ username: username.trim() }).lean();
+    if (!admin) {
+      return res.status(401).json({
+        status: 'fail',
+        message: 'Invalid credentials',
+      });
+    }
 
-  if (!passwordCheck.configured) {
+    const passwordCheck = verifyAdminPassword(password, { passwordHash: admin.passwordHash });
+    if (!passwordCheck.configured || !passwordCheck.valid) {
+      return res.status(401).json({
+        status: 'fail',
+        message: 'Invalid credentials',
+      });
+    }
+
+    const payload = {
+      adminId: admin.username,
+      role: admin.role || 'admin',
+    };
+
+    const token = jwt.sign(payload, secret, { algorithm: 'HS256', expiresIn: '8h' });
+    const decoded = jwt.decode(token);
+
+    return res.status(200).json({
+      status: 'success',
+      token,
+      admin: { adminId: admin.username, role: admin.role || 'admin' },
+      expiresAt: decoded?.exp ? new Date(decoded.exp * 1000).toISOString() : null,
+    });
+  } catch (err) {
+    console.error('Admin login error:', err);
     return res.status(500).json({
       status: 'error',
-      message: 'Authentication service is not configured.',
+      message: 'Authentication failed due to a server error.',
     });
   }
-
-  if (!usernameValid || !passwordCheck.valid) {
-    return res.status(401).json({
-      status: 'fail',
-      message: 'Invalid credentials',
-    });
-  }
-
-  const payload = {
-    adminId: expectedUsername,
-    role: 'admin',
-  };
-
-  const token = jwt.sign(payload, secret, { algorithm: 'HS256', expiresIn: '8h' });
-  const decoded = jwt.decode(token);
-
-  return res.status(200).json({
-    status: 'success',
-    token,
-    admin: { adminId: expectedUsername, role: 'admin' },
-    expiresAt: decoded?.exp ? new Date(decoded.exp * 1000).toISOString() : null,
-  });
 });
 
 /**
@@ -417,28 +417,11 @@ router.patch('/lost-reports/:id', adminApiLimiter, verifyAdminToken, async (req,
       return res.status(404).json({ status: 'fail', message: 'Lost report not found.' });
     }
 
-    let notificationSent = false;
-    const statusChanged = existing && existing.status !== updated.status;
-    if (statusChanged && updated.studentEmail) {
-      try {
-        const mailRes = await sendCaseStatusNotificationEmail({
-          to: updated.studentEmail,
-          recipientName: updated.studentName,
-          referenceNumber: updated.referenceNumber,
-          itemName: updated.itemName,
-          status: updated.status,
-        });
-        notificationSent = Boolean(mailRes?.sent);
-      } catch (mailErr) {
-        console.error('Case status notification email failed:', mailErr.message);
-      }
-    }
-
     return res.status(200).json({
       status: 'success',
       message: 'Lost report updated.',
       data: updated,
-      notificationSent,
+      notificationSent: false,
     });
   } catch (err) {
     console.error('Error updating lost report:', err.message);
@@ -514,6 +497,14 @@ router.delete('/rejected/:kind/:id', adminApiLimiter, verifyAdminToken, async (r
   }
 
   const Model = kind === 'lost' ? LostReport : FoundQuery;
+  const resolutionNote = typeof req.body?.resolutionNote === 'string' ? req.body.resolutionNote.trim() : '';
+  if (!resolutionNote) {
+    return res.status(400).json({
+      status: 'fail',
+      message: 'A resolution/purge note is required.',
+    });
+  }
+
   try {
     const record = await Model.findOneAndDelete({ _id: id, status: 'rejected' });
     if (!record) {
@@ -533,6 +524,7 @@ router.delete('/rejected/:kind/:id', adminApiLimiter, verifyAdminToken, async (r
       eventType: 'rejected_purged',
       resolvedCategory: kind === 'lost' ? record.itemCategory : record.category,
       timeToResolveDays,
+      resolutionNote,
     });
 
     const files = [record.itemImage];
@@ -733,6 +725,14 @@ router.post('/resolve', adminApiLimiter, verifyAdminToken, async (req, res) => {
     });
   }
 
+  const resolutionNote = typeof req.body?.resolutionNote === 'string' ? req.body.resolutionNote.trim() : '';
+  if (!resolutionNote) {
+    return res.status(400).json({
+      status: 'fail',
+      message: 'A resolution note is required.',
+    });
+  }
+
   // 3. Compute anonymized audit metadata (zero PII)
   const earliestCreated = Math.min(
     lostReport.createdAt ? new Date(lostReport.createdAt).getTime() : Date.now(),
@@ -793,6 +793,7 @@ router.post('/resolve', adminApiLimiter, verifyAdminToken, async (req, res) => {
         resolvedCategory,
         timeToResolveDays,
         caseRefDigest,
+        resolutionNote,
       });
       await auditLog.save({ session });
 
@@ -867,22 +868,7 @@ router.post('/resolve', adminApiLimiter, verifyAdminToken, async (req, res) => {
       console.error('Media cleanup warnings after resolution:', failedCleanups.length);
     }
 
-    // 5. Notify the student (best-effort; never blocks or fails a completed resolution)
-    let notificationSent = false;
-    if (lostReport.studentEmail) {
-      try {
-        const mailRes = await sendCaseResolvedNotificationEmail({
-          to: lostReport.studentEmail,
-          recipientName: lostReport.studentName,
-          referenceNumber: lostReport.referenceNumber,
-          itemName: lostReport.itemName,
-          resolvedCategory,
-        });
-        notificationSent = Boolean(mailRes?.sent);
-      } catch (mailErr) {
-        console.error('Case resolved notification email failed:', mailErr.message);
-      }
-    }
+    const notificationSent = false;
 
     return res.status(200).json({
       status: 'success',
@@ -913,6 +899,169 @@ router.post('/resolve', adminApiLimiter, verifyAdminToken, async (req, res) => {
     return res.status(500).json({
       status: 'error',
       message: 'Failed to complete resolution. Operational data has been preserved where possible.',
+    });
+  }
+});
+
+function requireMasterAdmin(req, res, next) {
+  if (req.admin?.role !== 'master_admin') {
+    return res.status(403).json({
+      status: 'fail',
+      message: 'Master admin access required.',
+    });
+  }
+  return next();
+}
+
+/**
+ * GET /api/admin/audit-logs
+ * Returns recent anonymized audit log entries (case history).
+ */
+router.get('/audit-logs', adminApiLimiter, verifyAdminToken, requireMasterAdmin, async (req, res) => {
+  try {
+    const logs = await AuditLog.find()
+      .sort({ timestamp: -1 })
+      .limit(100)
+      .lean();
+    return res.status(200).json({
+      status: 'success',
+      data: logs,
+    });
+  } catch (err) {
+    console.error('Error fetching audit logs:', err.message);
+    return res.status(500).json({
+      status: 'error',
+      message: 'Failed to fetch audit logs.',
+    });
+  }
+});
+
+/**
+ * GET /api/admin/admins
+ * List all admin accounts (excluding password hashes).
+ */
+router.get('/admins', adminApiLimiter, verifyAdminToken, requireMasterAdmin, async (req, res) => {
+  try {
+    const admins = await Admin.find({}, { passwordHash: 0 })
+      .sort({ createdAt: 1 })
+      .lean();
+    return res.status(200).json({
+      status: 'success',
+      data: admins,
+    });
+  } catch (err) {
+    console.error('Error fetching admins:', err.message);
+    return res.status(500).json({
+      status: 'error',
+      message: 'Failed to fetch admins.',
+    });
+  }
+});
+
+/**
+ * POST /api/admin/admins
+ * Create a new admin account.
+ */
+router.post('/admins', adminApiLimiter, verifyAdminToken, requireMasterAdmin, async (req, res) => {
+  const { username, password } = req.body || {};
+  const cleanUsername = typeof username === 'string' ? username.trim() : '';
+
+  if (!cleanUsername || cleanUsername.length < 3 || cleanUsername.length > 50) {
+    return res.status(400).json({
+      status: 'fail',
+      message: 'Username must be between 3 and 50 characters.',
+    });
+  }
+
+  if (typeof password !== 'string' || password.length < 6) {
+    return res.status(400).json({
+      status: 'fail',
+      message: 'Password must be at least 6 characters.',
+    });
+  }
+
+  try {
+    const existing = await Admin.findOne({ username: cleanUsername }).lean();
+    if (existing) {
+      return res.status(409).json({
+        status: 'fail',
+        message: 'An admin with that username already exists.',
+      });
+    }
+
+    const passwordHash = hashPassword(password);
+    const created = await Admin.create({
+      username: cleanUsername,
+      passwordHash,
+      role: 'admin',
+    });
+
+    return res.status(201).json({
+      status: 'success',
+      message: `Admin "${cleanUsername}" created.`,
+      data: {
+        _id: created._id,
+        username: created.username,
+        role: created.role,
+        createdAt: created.createdAt,
+      },
+    });
+  } catch (err) {
+    console.error('Error creating admin:', err.message);
+    return res.status(500).json({
+      status: 'error',
+      message: 'Failed to create admin.',
+    });
+  }
+});
+
+/**
+ * PATCH /api/admin/admins/:id/password
+ * Reset an admin account's password.
+ */
+router.patch('/admins/:id/password', adminApiLimiter, verifyAdminToken, requireMasterAdmin, async (req, res) => {
+  const { id } = req.params;
+  const { password } = req.body || {};
+
+  if (!mongoose.Types.ObjectId.isValid(id)) {
+    return res.status(400).json({
+      status: 'fail',
+      message: 'Invalid admin ID.',
+    });
+  }
+
+  if (typeof password !== 'string' || password.length < 6) {
+    return res.status(400).json({
+      status: 'fail',
+      message: 'New password must be at least 6 characters.',
+    });
+  }
+
+  try {
+    const passwordHash = hashPassword(password);
+    const updated = await Admin.findByIdAndUpdate(
+      id,
+      { passwordHash },
+      { new: true, projection: { passwordHash: 0 } }
+    ).lean();
+
+    if (!updated) {
+      return res.status(404).json({
+        status: 'fail',
+        message: 'Admin account not found.',
+      });
+    }
+
+    return res.status(200).json({
+      status: 'success',
+      message: `Password updated for "${updated.username}".`,
+      data: updated,
+    });
+  } catch (err) {
+    console.error('Error resetting admin password:', err.message);
+    return res.status(500).json({
+      status: 'error',
+      message: 'Failed to reset admin password.',
     });
   }
 });

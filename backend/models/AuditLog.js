@@ -31,6 +31,12 @@ const auditLogSchema = new mongoose.Schema({
     type: String,
     required: false,
   },
+  resolutionNote: {
+    type: String,
+    required: true,
+    trim: true,
+    maxlength: 1000,
+  },
 });
 
 const AuditLog = mongoose.model('AuditLog', auditLogSchema);

@@ -4,7 +4,6 @@ import {
   Home,
   Copy,
   Check,
-  Printer,
   ShieldCheck,
   Building2,
   FileSearch,
@@ -64,27 +63,9 @@ export function SuccessPage() {
         </h1>
         <p className="success-submessage">
           {isFound
-            ? "Save your code and submit the item to the Students' Union Administration Room within 2 hours."
-            : 'Save your code — staff will reach out only on a match.'}
+            ? "Submit the item to the Students' Union Administration Room within 2 hours."
+            : 'Staff will reach out to you only if a match is found.'}
         </p>
-
-        {referenceNumber && (
-          <div className="reference-box animate-stamp-in">
-            <span className="reference-box-label">Case Reference</span>
-            <div className="reference-box-code-row">
-              <span className="reference-box-code">{referenceNumber}</span>
-              <button
-                type="button"
-                className={`copy-ref-btn ${copied ? 'is-copied' : ''}`}
-                onClick={handleCopy}
-                aria-label="Copy case reference number"
-              >
-                {copied ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
-                <span>{copied ? 'Copied!' : 'Copy'}</span>
-              </button>
-            </div>
-          </div>
-        )}
       </div>
 
       <div className="success-body">
@@ -92,7 +73,7 @@ export function SuccessPage() {
           <div className="alert-box alert-warning" style={{ marginBottom: 0 }}>
             <Building2 size={18} className="alert-icon" aria-hidden="true" />
             <div className="alert-content">
-              <strong>Submit within 2 hours</strong> to the <strong>Students&rsquo; Union Administration Room</strong> with ref <strong>{referenceNumber || 'above'}</strong>.
+              <strong>Submit within 2 hours</strong> to the <strong>Students&rsquo; Union Administration Room</strong>.
             </div>
           </div>
         ) : (
@@ -109,10 +90,6 @@ export function SuccessPage() {
             <Home size={16} aria-hidden="true" />
             <span>Home</span>
           </Link>
-          <button type="button" className="btn btn-secondary" onClick={() => window.print()}>
-            <Printer size={16} aria-hidden="true" />
-            <span>Print</span>
-          </button>
           <Link to={isFound ? '/report-lost' : '/report-found'} className="btn btn-secondary">
             {isFound ? <FileSearch size={16} aria-hidden="true" /> : <PackagePlus size={16} aria-hidden="true" />}
             <span>{isFound ? 'Lost an item?' : 'Found an item?'}</span>

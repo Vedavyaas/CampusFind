@@ -163,8 +163,10 @@ export async function updateFoundQuery(id, updates) {
  * Permanently purge a rejected case record
  * DELETE /api/admin/rejected/:kind/:id
  */
-export async function purgeRejectedRecord(kind, id) {
-  const response = await adminApiClient.delete(`/api/admin/rejected/${kind}/${id}`);
+export async function purgeRejectedRecord(kind, id, resolutionNote) {
+  const response = await adminApiClient.delete(`/api/admin/rejected/${kind}/${id}`, {
+    data: { resolutionNote },
+  });
   return response.data;
 }
 
@@ -185,7 +187,7 @@ export async function fetchEvidenceImageUrl(filename, { signal } = {}) {
  * POST /api/admin/resolve
  * Preserves support for both object payload and positional arguments.
  */
-export async function resolveMatch(lostReportIdOrPayload, foundQueryId, resolvedCategory) {
+export async function resolveMatch(lostReportIdOrPayload, foundQueryId, resolvedCategory, resolutionNote) {
   let body;
   if (
     lostReportIdOrPayload &&
@@ -196,12 +198,14 @@ export async function resolveMatch(lostReportIdOrPayload, foundQueryId, resolved
       lostReportId: lostReportIdOrPayload.lostReportId,
       foundQueryId: lostReportIdOrPayload.foundQueryId,
       resolvedCategory: lostReportIdOrPayload.resolvedCategory,
+      resolutionNote: lostReportIdOrPayload.resolutionNote,
     };
   } else {
     body = {
       lostReportId: lostReportIdOrPayload,
       foundQueryId,
       resolvedCategory,
+      resolutionNote,
     };
   }
 
@@ -215,6 +219,42 @@ export async function resolveMatch(lostReportIdOrPayload, foundQueryId, resolved
  */
 export async function getAdminMetrics() {
   const response = await adminApiClient.get('/api/admin/metrics');
+  return response.data;
+}
+
+/**
+ * Fetch Anonymized Audit Logs (Case History)
+ * GET /api/admin/audit-logs
+ */
+export async function getAuditLogs() {
+  const response = await adminApiClient.get('/api/admin/audit-logs');
+  return response.data;
+}
+
+/**
+ * List all admin accounts
+ * GET /api/admin/admins
+ */
+export async function getAdmins() {
+  const response = await adminApiClient.get('/api/admin/admins');
+  return response.data;
+}
+
+/**
+ * Create a new admin account
+ * POST /api/admin/admins
+ */
+export async function createAdmin({ username, password }) {
+  const response = await adminApiClient.post('/api/admin/admins', { username, password });
+  return response.data;
+}
+
+/**
+ * Reset an admin's password
+ * PATCH /api/admin/admins/:id/password
+ */
+export async function resetAdminPassword(id, password) {
+  const response = await adminApiClient.patch(`/api/admin/admins/${id}/password`, { password });
   return response.data;
 }
 

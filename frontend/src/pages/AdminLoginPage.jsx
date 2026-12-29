@@ -34,8 +34,9 @@ export function AdminLoginPage() {
 
     setIsLoading(true);
     try {
-      await adminLogin(username.trim(), password);
-      const destination = location.state?.from?.pathname || '/admin/dashboard';
+      const res = await adminLogin(username.trim(), password);
+      const isMaster = res?.admin?.role === 'master_admin';
+      const destination = isMaster ? '/admin/master' : (location.state?.from?.pathname || '/admin/dashboard');
       navigate(destination, { replace: true });
     } catch (err) {
       if (err.response?.status === 401) {
@@ -62,9 +63,6 @@ export function AdminLoginPage() {
           <div className="login-crest icon-pop" aria-hidden="true">
             <KeyRound size={24} />
           </div>
-          <span className="kicker" style={{ display: 'flex', justifyContent: 'center' }}>
-            STAFF ONLY
-          </span>
           <h1 className="login-title">Staff Casebook</h1>
           <p className="login-subtitle">Sign in to review and resolve cases.</p>
         </div>
@@ -130,11 +128,6 @@ export function AdminLoginPage() {
             Sign In
           </Button>
         </form>
-
-        <div className="login-security-note">
-          <Lock size={12} aria-hidden="true" />
-          <span>Rate-limited &middot; 8h session</span>
-        </div>
       </div>
     </div>
   );

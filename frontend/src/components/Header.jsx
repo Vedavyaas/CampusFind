@@ -66,12 +66,6 @@ export function Header() {
         )}
 
         <div className="header-right">
-          <div className="confidential-badge" title="No public listings">
-            <span className="live-dot" aria-hidden="true" />
-            <ShieldCheck size={13} aria-hidden="true" />
-            <span>Private</span>
-          </div>
-
           {!isAdminRoute && (
             <button
               type="button"

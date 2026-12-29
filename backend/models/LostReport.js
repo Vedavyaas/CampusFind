@@ -73,7 +73,7 @@ const lostReportSchema = new mongoose.Schema(
     status: {
       type: String,
       enum: LOST_REPORT_STATUSES,
-      default: 'active',
+      default: 'under_review',
     },
     internalNotes: {
       type: String,

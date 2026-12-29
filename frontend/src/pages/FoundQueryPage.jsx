@@ -4,13 +4,11 @@ import { FormField } from '../components/FormField';
 import { FileUpload } from '../components/FileUpload';
 import { Button } from '../components/Button';
 import { ErrorMessage } from '../components/ErrorMessage';
-import { WhatHappensNext } from '../components/WhatHappensNext';
 import { FormSectionIndicator } from '../components/FormSectionIndicator';
 import { EmailOtpVerification } from '../components/EmailOtpVerification';
 import { submitFoundQuery, extractErrorMessage } from '../api/apiClient';
 import {
   ITEM_CATEGORIES,
-  QUICK_LOCATIONS,
   validateEmail,
   validatePhone,
   validateImageFile,
@@ -218,10 +216,6 @@ export function FoundQueryPage() {
           <ArrowLeft size={16} aria-hidden="true" />
           <span>Back</span>
         </Link>
-        <span className="status-badge status-handover">
-          <ShieldCheck size={12} aria-hidden="true" />
-          <span>Protected</span>
-        </span>
       </div>
 
       <div className="form-main-card form-main-card-found">
@@ -241,13 +235,6 @@ export function FoundQueryPage() {
             <p className="form-subtitle">Log the item privately, then submit it within 2 hours.</p>
             <FormSectionIndicator steps={FORM_STEPS} completed={completedSections} />
           </header>
-
-          <div className="handover-notice" role="note">
-            <Building2 size={18} aria-hidden="true" />
-            <div>
-              <strong>2-Hour Handover Rule:</strong> Submit the physical item to the <strong>Students&rsquo; Union Administration Room</strong> within 2 hours of submitting this report.
-            </div>
-          </div>
 
           <ErrorMessage
             title="Could not register"
@@ -331,22 +318,6 @@ export function FoundQueryPage() {
                 <span>3. Where found</span>
               </h2>
               <FormField id="location" label="Location" value={formData.location} onChange={handleChange} error={errors.location} required maxLength={240} placeholder="Engineering Block, Lab 3 bench" disabled={isSubmitting} />
-              <div className="quick-chips-row" role="group" aria-label="Quick campus locations">
-                {QUICK_LOCATIONS.map((loc) => (
-                  <button
-                    key={loc}
-                    type="button"
-                    className={`quick-chip ${formData.location === loc ? 'is-selected' : ''}`}
-                    onClick={() => {
-                      setFormData((prev) => ({ ...prev, location: loc }));
-                      if (errors.location) setErrors((prev) => ({ ...prev, location: '' }));
-                    }}
-                    disabled={isSubmitting}
-                  >
-                    {loc}
-                  </button>
-                ))}
-              </div>
             </section>
 
             <section className="form-section" aria-labelledby="found-sec-photos" style={{ borderBottom: 'none', marginBottom: '0.75rem' }}>
@@ -385,7 +356,6 @@ export function FoundQueryPage() {
               </div>
             </section>
 
-            <WhatHappensNext variant="found" />
 
             <div className="rules-agree-wrap">
               <label className={`rules-agree-box ${errors.acceptedRules ? 'has-error' : ''}`} htmlFor="acceptedRulesFound">
@@ -404,7 +374,7 @@ export function FoundQueryPage() {
                   <Link to="/rules" target="_blank" rel="noopener noreferrer" className="rules-agree-link">
                     Rules &amp; Guidelines
                   </Link>{' '}
-                  and confirm I will submit the item within 2 hours.
+                  and confirm I will submit the item within 2 hours.<span style={{ color: 'var(--danger)' }} aria-hidden="true"> *</span>
                 </span>
               </label>
               {errors.acceptedRules && (

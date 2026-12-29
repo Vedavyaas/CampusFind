@@ -25,35 +25,29 @@ export const ALLOWED_IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/jpg', 'ima
 export const ALLOWED_IMAGE_EXTENSIONS = ['.png', '.jpg', '.jpeg', '.webp'];
 
 export const CASE_STATUS_META = {
-  active: { label: 'Submitted', tone: 'submitted', description: 'Logged in queue, awaiting review' },
-  pending: { label: 'Submitted', tone: 'submitted', description: 'Logged in queue, awaiting handover/review' },
   under_review: { label: 'Under Review', tone: 'review', description: 'Staff is reviewing details' },
-  potential_match: { label: 'Potential Match', tone: 'match', description: 'Candidate match identified' },
-  awaiting_verification: { label: 'Awaiting Verification', tone: 'verify', description: 'Ownership verification pending' },
   ready_for_handover: { label: 'Ready for Handover', tone: 'handover', description: 'Verified and ready for pickup' },
-  resolved: { label: 'Resolved', tone: 'handover', description: 'Matched and purged' },
+  closed: { label: 'Closed', tone: 'handover', description: 'Case closed' },
   rejected: { label: 'Rejected', tone: 'rejected', description: 'Closed as invalid or non-matching' },
 };
 
 export const WORKFLOW_STATUS_OPTIONS = [
   { value: 'under_review', label: 'Under Review' },
-  { value: 'potential_match', label: 'Potential Match' },
-  { value: 'awaiting_verification', label: 'Awaiting Verification' },
   { value: 'ready_for_handover', label: 'Ready for Handover' },
+  { value: 'closed', label: 'Closed' },
   { value: 'rejected', label: 'Rejected' },
 ];
 
 export function getStatusMeta(status) {
-  return CASE_STATUS_META[status] || { label: status || 'Unknown', tone: 'submitted', description: '' };
+  return CASE_STATUS_META[status] || { label: status || 'Unknown', tone: 'review', description: '' };
 }
 
-export function getDefaultStatusForKind(kind) {
-  return kind === 'found' ? 'pending' : 'active';
+export function getDefaultStatusForKind() {
+  return 'under_review';
 }
 
-export function getStatusSelectOptions(kind) {
-  const initialValue = getDefaultStatusForKind(kind);
-  return [{ value: initialValue, label: 'Submitted' }, ...WORKFLOW_STATUS_OPTIONS];
+export function getStatusSelectOptions() {
+  return WORKFLOW_STATUS_OPTIONS;
 }
 
 export function validateEmail(email) {

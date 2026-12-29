@@ -14,35 +14,20 @@
 
 function buildOtpEmailContent({ code, purpose, expiresMinutes }) {
   const actionLabel = purpose === 'found' ? 'Found Item Registration' : 'Lost Item Report';
-  const subject = `Your CampusFind verification code: ${code}`;
+  const subject = `CampusFind Verification Code: ${code}`;
 
   const text = [
-    `CampusFind — ${actionLabel}`,
+    `CampusFind - ${actionLabel}`,
     '',
     `Your verification code is: ${code}`,
     '',
     `This code expires in ${expiresMinutes} minutes and can only be used once.`,
-    'Do not share this code with anyone.',
+    'For your security, do not share this code with anyone.',
     '',
     'If you did not request this code, you can safely ignore this email.',
   ].join('\n');
 
-  const html = `
-  <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 480px; margin: 0 auto; background: #fcf9f1; border: 1px solid #d7ded2; border-top: 4px solid #1e594f; border-radius: 10px; padding: 28px;">
-    <p style="font-family: monospace; font-size: 11px; letter-spacing: 0.08em; color: #7c4b10; margin: 0 0 6px;">CAMPUSFIND &middot; ${actionLabel.toUpperCase()}</p>
-    <h1 style="font-family: Georgia, serif; font-size: 22px; color: #1a2822; margin: 0 0 12px;">Verify your email</h1>
-    <p style="font-size: 14px; color: #435249; line-height: 1.5; margin: 0 0 20px;">
-      Enter the one-time code below to submit your ${actionLabel.toLowerCase()}. It expires in <strong>${expiresMinutes} minutes</strong>.
-    </p>
-    <div style="background: #1d2d27; color: #fffef9; text-align: center; padding: 16px; border-radius: 8px; font-family: monospace; font-size: 28px; letter-spacing: 0.28em; font-weight: 700; margin-bottom: 18px;">
-      ${code}
-    </div>
-    <p style="font-size: 12px; color: #526158; line-height: 1.5; margin: 0;">
-      Never share this code. If you didn&rsquo;t request it, you can ignore this message.
-    </p>
-  </div>`;
-
-  return { subject, text, html };
+  return { subject, text };
 }
 
 async function sendViaResend({ to, subject, text, html }) {
@@ -95,7 +80,7 @@ async function sendViaSmtp({ to, subject, text, html }) {
     to,
     subject,
     text,
-    html,
+    ...(html ? { html } : {}),
   });
 
   return { provider: 'smtp' };

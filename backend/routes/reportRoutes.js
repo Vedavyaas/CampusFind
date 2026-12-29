@@ -318,7 +318,7 @@ router.post(
             approxLostTime: parsedLostTime,
             approxLostLocation,
             itemImage: req.file ? req.file.filename : null,
-            status: 'active',
+            status: 'under_review',
           }),
         'lost'
       );
@@ -474,7 +474,7 @@ router.post(
             location,
             itemImage: itemFile.filename,
             locationImage: locationFile ? locationFile.filename : null,
-            status: 'pending',
+            status: 'under_review',
           }),
         'found'
       );

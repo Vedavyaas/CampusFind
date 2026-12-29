@@ -62,6 +62,8 @@ export function AdminDashboardPage() {
   const navigate = useNavigate();
 
   const [activeTab, setActiveTab] = useState('overview'); // overview | lost | found | rejected
+  const [resolveNote, setResolveNote] = useState('');
+  const [purgeNote, setPurgeNote] = useState('');
   const [metrics, setMetrics] = useState(null);
   const [metricsLoading, setMetricsLoading] = useState(true);
 
@@ -263,6 +265,13 @@ export function AdminDashboardPage() {
   const handleSaveDetail = async (e) => {
     e.preventDefault();
     if (!inspectTarget) return;
+    if ((editStatus === 'closed' || editStatus === 'rejected') && !editNotes.trim()) {
+      setFeedback({
+        type: 'error',
+        message: 'Please provide a description before marking a case as Closed or Rejected.',
+      });
+      return;
+    }
     setIsSavingDetail(true);
     setFeedback({ type: '', message: '' });
 
@@ -308,6 +317,10 @@ export function AdminDashboardPage() {
 
   const handleConfirmResolve = async () => {
     if (!stagedLost || !stagedFound || !confirmChecked) return;
+    if (!resolveNote.trim()) {
+      setResolveError('Please enter a resolution note before confirming.');
+      return;
+    }
     setIsResolving(true);
     setResolveError('');
 
@@ -316,11 +329,13 @@ export function AdminDashboardPage() {
         lostReportId: stagedLost._id,
         foundQueryId: stagedFound._id,
         resolvedCategory: resolvedCategory || stagedLost.itemCategory || stagedFound.category || 'Other',
+        resolutionNote: resolveNote.trim(),
       };
       const res = await resolveMatch(payload);
       setIsResolveModalOpen(false);
       setStagedLost(null);
       setStagedFound(null);
+      setResolveNote('');
       setFeedback({
         type: 'success',
         message: `${res?.message || 'Match confirmed. Sensitive data purged. Audit log created.'}${
@@ -338,11 +353,12 @@ export function AdminDashboardPage() {
   };
 
   const handleConfirmPurgeRejected = async () => {
-    if (!purgeTarget) return;
+    if (!purgeTarget || !purgeNote.trim()) return;
     setIsPurging(true);
     try {
-      const res = await purgeRejectedRecord(purgeTarget.kind, purgeTarget.record._id);
+      const res = await purgeRejectedRecord(purgeTarget.kind, purgeTarget.record._id, purgeNote.trim());
       setPurgeTarget(null);
+      setPurgeNote('');
       setFeedback({
         type: 'success',
         message: res?.message || 'Rejected record permanently purged.',
@@ -685,10 +701,6 @@ export function AdminDashboardPage() {
       {/* Header Bar */}
       <header className="admin-header-bar">
         <div>
-          <span className="kicker kicker-forest">
-            <Shield size={13} aria-hidden="true" />
-            <span>RESTRICTED STAFF CASEBOOK</span>
-          </span>
           <h1 className="admin-page-title">Casebook Console</h1>
           <p className="admin-page-sub">
             Review dossiers, inspect protected photos, and resolve matches privately.
@@ -696,19 +708,6 @@ export function AdminDashboardPage() {
         </div>
 
         <div className="admin-header-actions">
-          {metrics && (
-            <span
-              className={`status-badge ${metrics.transactionsSupported ? 'status-handover' : 'status-submitted'}`}
-              title={
-                metrics.transactionsSupported
-                  ? 'Connected MongoDB supports multi-document ACID transactions.'
-                  : 'Standalone MongoDB detected: resolution uses compensating rollback fallback.'
-              }
-            >
-              <span className="badge-dot" aria-hidden="true" />
-              <span>{metrics.transactionsSupported ? 'ACID Transactions' : 'Rollback Fallback'}</span>
-            </span>
-          )}
           <Button
             variant="secondary"
             className="btn-sm"
@@ -911,7 +910,7 @@ export function AdminDashboardPage() {
       {/* TAB 1: Overview */}
       {activeTab === 'overview' && (
         <div className="overview-grid admin-tab-panel">
-          <section className="card">
+          <section className="card" style={{ gridColumn: '1 / -1', padding: '1.75rem' }}>
             <h2 className="panel-heading">Open Case Breakdown by Category</h2>
             <p className="panel-sub">Real counts across unresolved Lost Reports (brass) and Found Registrations (forest).</p>
 
@@ -952,52 +951,18 @@ export function AdminDashboardPage() {
                 <strong>{metrics?.underReviewCount ?? 0}</strong>
               </div>
               <div className="status-mini-tile">
-                <span>Potential Match</span>
-                <strong>{metrics?.potentialMatchCount ?? 0}</strong>
-              </div>
-              <div className="status-mini-tile">
-                <span>Awaiting Verification</span>
-                <strong>{metrics?.awaitingVerificationCount ?? 0}</strong>
-              </div>
-              <div className="status-mini-tile">
                 <span>Ready for Handover</span>
                 <strong>{metrics?.readyForHandoverCount ?? 0}</strong>
               </div>
-            </div>
-          </section>
-
-          <section className="card">
-            <h2 className="panel-heading">Recent Audit Activity</h2>
-            <p className="panel-sub">Anonymized resolution log (zero personal information retained).</p>
-
-            {metrics?.recentActivity?.length > 0 ? (
-              <ul className="activity-list">
-                {metrics.recentActivity.map((entry, idx) => (
-                  <li key={`${entry.timestamp}-${idx}`} className="activity-item">
-                    <div>
-                      <div style={{ fontWeight: 700, color: 'var(--ink-primary)' }}>
-                        {entry.eventType === 'rejected_purged' ? 'Rejected Case Purged' : 'Match Resolved & Purged'}
-                      </div>
-                      <div className="cell-secondary">
-                        {entry.resolvedCategory || 'Uncategorized'}
-                        {typeof entry.timeToResolveDays === 'number'
-                          ? ` · ${entry.timeToResolveDays}d turnaround`
-                          : ''}
-                        {entry.caseRefDigest ? ` · #${entry.caseRefDigest}` : ''}
-                      </div>
-                    </div>
-                    <span className="font-mono" style={{ fontSize: '0.72rem', color: 'var(--ink-muted)', whiteSpace: 'nowrap' }}>
-                      {formatShortDate(entry.timestamp)}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <div className="empty-state-box" style={{ padding: '1.75rem 1rem' }}>
-                <Clock size={26} aria-hidden="true" />
-                <p className="empty-state-desc">No completed resolutions logged yet.</p>
+              <div className="status-mini-tile">
+                <span>Closed</span>
+                <strong>{metrics?.closedCount ?? 0}</strong>
               </div>
-            )}
+              <div className="status-mini-tile">
+                <span>Rejected</span>
+                <strong>{metrics?.rejectedCount ?? 0}</strong>
+              </div>
+            </div>
           </section>
         </div>
       )}
@@ -1090,6 +1055,231 @@ export function AdminDashboardPage() {
               </table>
             </div>
           )}
+        </section>
+      )}
+
+      {/* TAB 5: Case History (Audit Log) */}
+      {activeTab === 'history' && (
+        <section className="admin-tab-panel" style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }} aria-labelledby="audit-log-heading">
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.75rem' }}>
+            <div>
+              <h2 id="audit-log-heading" className="admin-section-title" style={{ margin: 0 }}>
+                Case History (Audit Log)
+              </h2>
+              <p className="form-help-hint" style={{ margin: '0.25rem 0 0' }}>
+                Anonymized record of resolved and purged cases.
+              </p>
+            </div>
+            <span className="status-badge status-review">{auditLogs.length} {auditLogs.length === 1 ? 'entry' : 'entries'}</span>
+          </div>
+
+          {auditLogs.length === 0 ? (
+            <div className="empty-state-box">
+              <Clock size={32} aria-hidden="true" />
+              <h3 className="empty-state-title">No case history yet</h3>
+              <p className="empty-state-desc">Resolved and purged cases will appear here.</p>
+            </div>
+          ) : (
+            <div className="table-wrap">
+              <table className="case-table">
+                <thead>
+                  <tr>
+                    <th>Date</th>
+                    <th>Event</th>
+                    <th>Category</th>
+                    <th>Time to Resolve</th>
+                    <th>Admin</th>
+                    <th>Note</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {auditLogs.map((log) => (
+                    <tr key={log._id}>
+                      <td style={{ whiteSpace: 'nowrap' }}>{formatShortDate(log.timestamp)}</td>
+                      <td>
+                        <span className={`status-badge ${log.eventType === 'rejected_purged' ? 'status-rejected' : 'status-handover'}`}>
+                          {log.eventType === 'rejected_purged' ? 'Rejected & Purged' : 'Resolved'}
+                        </span>
+                      </td>
+                      <td>{log.resolvedCategory || '—'}</td>
+                      <td>{typeof log.timeToResolveDays === 'number' ? `${log.timeToResolveDays}d` : '—'}</td>
+                      <td>{log.adminId || '—'}</td>
+                      <td>{log.resolutionNote || '—'}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+      )}
+
+      {/* TAB 6: Admin Accounts */}
+      {activeTab === 'admins' && (
+        <section className="admin-tab-panel" style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }} aria-labelledby="admins-heading">
+          <div>
+            <h2 id="admins-heading" className="admin-section-title" style={{ margin: 0 }}>
+              Admin Accounts
+            </h2>
+            <p className="form-help-hint" style={{ margin: '0.25rem 0 0' }}>
+              Add new staff administrators or reset existing passwords.
+            </p>
+          </div>
+
+          <form
+            className="detail-box"
+            onSubmit={async (e) => {
+              e.preventDefault();
+              setFeedback({ type: '', message: '' });
+              setIsCreatingAdmin(true);
+              try {
+                const res = await createAdmin({
+                  username: newAdminUsername,
+                  password: newAdminPassword,
+                });
+                setFeedback({ type: 'success', message: res.message || 'Admin created.' });
+                setNewAdminUsername('');
+                setNewAdminPassword('');
+                await loadMetrics();
+              } catch (err) {
+                if (!handleAuthError(err)) {
+                  setFeedback({ type: 'error', message: extractErrorMessage(err, 'Failed to create admin.') });
+                }
+              } finally {
+                setIsCreatingAdmin(false);
+              }
+            }}
+          >
+            <h3 className="admin-section-title" style={{ margin: '0 0 0.75rem', fontSize: '1rem' }}>
+              Add New Admin
+            </h3>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '0.75rem', alignItems: 'end' }}>
+              <div className="form-group" style={{ marginBottom: 0 }}>
+                <label htmlFor="new-admin-username" className="form-label">Username *</label>
+                <input
+                  id="new-admin-username"
+                  type="text"
+                  className="form-control"
+                  value={newAdminUsername}
+                  onChange={(e) => setNewAdminUsername(e.target.value)}
+                  placeholder="e.g. staff_alex"
+                  required
+                  minLength={3}
+                  disabled={isCreatingAdmin}
+                />
+              </div>
+              <div className="form-group" style={{ marginBottom: 0 }}>
+                <label htmlFor="new-admin-password" className="form-label">Password *</label>
+                <input
+                  id="new-admin-password"
+                  type="password"
+                  className="form-control"
+                  value={newAdminPassword}
+                  onChange={(e) => setNewAdminPassword(e.target.value)}
+                  placeholder="Min 6 characters"
+                  required
+                  minLength={6}
+                  disabled={isCreatingAdmin}
+                />
+              </div>
+              <div>
+                <Button type="submit" variant="primary" loading={isCreatingAdmin}>
+                  Add Admin
+                </Button>
+              </div>
+            </div>
+          </form>
+
+          {resetTarget && (
+            <form
+              className="detail-box"
+              onSubmit={async (e) => {
+                e.preventDefault();
+                setFeedback({ type: '', message: '' });
+                setIsResettingPassword(true);
+                try {
+                  const res = await resetAdminPassword(resetTarget._id, resetPasswordValue);
+                  setFeedback({ type: 'success', message: res.message || 'Password updated.' });
+                  setResetTarget(null);
+                  setResetPasswordValue('');
+                } catch (err) {
+                  if (!handleAuthError(err)) {
+                    setFeedback({ type: 'error', message: extractErrorMessage(err, 'Failed to reset password.') });
+                  }
+                } finally {
+                  setIsResettingPassword(false);
+                }
+              }}
+            >
+              <h3 className="admin-section-title" style={{ margin: '0 0 0.75rem', fontSize: '1rem' }}>
+                Reset Password for <strong>{resetTarget.username}</strong>
+              </h3>
+              <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap', alignItems: 'end' }}>
+                <div className="form-group" style={{ marginBottom: 0, flex: '1 1 240px' }}>
+                  <label htmlFor="reset-admin-password" className="form-label">New Password *</label>
+                  <input
+                    id="reset-admin-password"
+                    type="password"
+                    className="form-control"
+                    value={resetPasswordValue}
+                    onChange={(e) => setResetPasswordValue(e.target.value)}
+                    placeholder="Min 6 characters"
+                    required
+                    minLength={6}
+                    disabled={isResettingPassword}
+                  />
+                </div>
+                <Button type="submit" variant="primary" loading={isResettingPassword}>
+                  Save Password
+                </Button>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  onClick={() => {
+                    setResetTarget(null);
+                    setResetPasswordValue('');
+                  }}
+                  disabled={isResettingPassword}
+                >
+                  Cancel
+                </Button>
+              </div>
+            </form>
+          )}
+
+          <div className="table-wrap">
+            <table className="case-table">
+              <thead>
+                <tr>
+                  <th>Username</th>
+                  <th>Role</th>
+                  <th>Created</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {admins.map((adm) => (
+                  <tr key={adm._id}>
+                    <td><strong>{adm.username}</strong></td>
+                    <td><span className="status-badge status-review">{adm.role || 'admin'}</span></td>
+                    <td>{formatShortDate(adm.createdAt)}</td>
+                    <td>
+                      <Button
+                        variant="secondary"
+                        className="btn-sm"
+                        onClick={() => {
+                          setResetTarget({ _id: adm._id, username: adm.username });
+                          setResetPasswordValue('');
+                        }}
+                      >
+                        Reset Password
+                      </Button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </section>
       )}
 
@@ -1200,16 +1390,14 @@ export function AdminDashboardPage() {
                     ))}
                   </select>
                 </div>
-                <div className="form-group">
-                  <label className="form-label">Resolution Note</label>
-                  <p className="form-help-hint">
-                    To mark a case as <strong>Resolved</strong>, stage one Lost Report and one Found Registration together and use the Match Resolution workflow.
-                  </p>
-                </div>
               </div>
 
               <div className="form-group">
-                <label htmlFor="detail-notes" className="form-label">Confidential Staff Notes</label>
+                <label htmlFor="detail-notes" className="form-label">
+                  {editStatus === 'closed' || editStatus === 'rejected'
+                    ? 'Description / Reason *'
+                    : 'Confidential Staff Notes'}
+                </label>
                 <textarea
                   id="detail-notes"
                   className="form-control"
@@ -1339,6 +1527,21 @@ export function AdminDashboardPage() {
               </div>
             </div>
 
+            <div className="form-group" style={{ marginTop: '1rem' }}>
+              <label htmlFor="resolve-note" className="form-label">Resolution Note *</label>
+              <textarea
+                id="resolve-note"
+                className="form-control"
+                rows={3}
+                value={resolveNote}
+                onChange={(e) => setResolveNote(e.target.value)}
+                placeholder="Describe how ownership was verified and handover details..."
+                required
+                maxLength={1000}
+                disabled={isResolving}
+              />
+            </div>
+
             <label className="confirm-checkbox-row">
               <input
                 type="checkbox"
@@ -1360,7 +1563,7 @@ export function AdminDashboardPage() {
               <Button
                 variant="danger"
                 icon={CheckCircle2}
-                disabled={!confirmChecked || isResolving}
+                disabled={!confirmChecked || !resolveNote.trim() || isResolving}
                 loading={isResolving}
                 loadingText="Resolving & Purging..."
                 onClick={handleConfirmResolve}
@@ -1394,6 +1597,20 @@ export function AdminDashboardPage() {
             <p style={{ fontSize: '0.92rem', color: 'var(--ink-secondary)', lineHeight: 1.6 }}>
               This permanently removes <strong>{getDisplayReference(purgeTarget.record, purgeTarget.kind)}</strong> ({purgeTarget.record.itemName}), its contact details, and attached images from operational storage. A minimal anonymized audit entry will be recorded.
             </p>
+            <div className="form-group" style={{ marginTop: '0.75rem' }}>
+              <label htmlFor="purge-note" className="form-label">Reason / Note *</label>
+              <textarea
+                id="purge-note"
+                className="form-control"
+                rows={3}
+                value={purgeNote}
+                onChange={(e) => setPurgeNote(e.target.value)}
+                placeholder="Reason for purging this rejected record..."
+                required
+                maxLength={1000}
+                disabled={isPurging}
+              />
+            </div>
             <div className="modal-actions">
               <Button variant="secondary" onClick={() => setPurgeTarget(null)} disabled={isPurging}>
                 Cancel
@@ -1401,6 +1618,7 @@ export function AdminDashboardPage() {
               <Button
                 variant="danger"
                 icon={Trash2}
+                disabled={!purgeNote.trim() || isPurging}
                 loading={isPurging}
                 loadingText="Purging..."
                 onClick={handleConfirmPurgeRejected}
