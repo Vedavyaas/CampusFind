@@ -287,8 +287,8 @@ export function FoundQueryPage() {
               </h2>
               <div className="form-grid form-grid-2">
                 <FormField id="name" label="Full name" value={formData.name} onChange={handleChange} error={errors.name} required maxLength={120} placeholder="Priya Nair" autoComplete="name" disabled={isSubmitting} />
-                <FormField id="rollNumber" label="Roll / Staff ID" value={formData.rollNumber} onChange={handleChange} error={errors.rollNumber} required maxLength={40} placeholder="22EE208" disabled={isSubmitting} />
-                <FormField id="email" label="College email" type="email" value={formData.email} onChange={handleChange} error={errors.email} required maxLength={180} placeholder="you@campus.edu" autoComplete="email" disabled={isSubmitting} />
+                <FormField id="rollNumber" label="Roll / Staff ID" value={formData.rollNumber} onChange={handleChange} error={errors.rollNumber} required maxLength={40} placeholder="23Z332" disabled={isSubmitting} />
+                <FormField id="email" label="College email" type="email" value={formData.email} onChange={handleChange} error={errors.email} required maxLength={180} placeholder="example@psgtech.ac.in" autoComplete="email" disabled={isSubmitting} />
                 <FormField id="phone" label="Phone" type="tel" value={formData.phone} onChange={handleChange} error={errors.phone} required maxLength={20} placeholder="+91 98765 12345" autoComplete="tel" disabled={isSubmitting} />
               </div>
 

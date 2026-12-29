@@ -28,6 +28,10 @@ const {
   supportsTransactions,
   safeUnlinkMedia,
 } = require('../utils/security');
+const {
+  sendCaseStatusNotificationEmail,
+  sendCaseResolvedNotificationEmail,
+} = require('../utils/emailService');
 
 const router = express.Router();
 
@@ -400,6 +404,10 @@ router.patch('/lost-reports/:id', adminApiLimiter, verifyAdminToken, async (req,
   }
 
   try {
+    const existing = updates.status !== undefined
+      ? await LostReport.findById(id).select('status').lean()
+      : null;
+
     const updated = await LostReport.findByIdAndUpdate(
       id,
       { $set: updates },
@@ -408,10 +416,29 @@ router.patch('/lost-reports/:id', adminApiLimiter, verifyAdminToken, async (req,
     if (!updated) {
       return res.status(404).json({ status: 'fail', message: 'Lost report not found.' });
     }
+
+    let notificationSent = false;
+    const statusChanged = existing && existing.status !== updated.status;
+    if (statusChanged && updated.studentEmail) {
+      try {
+        const mailRes = await sendCaseStatusNotificationEmail({
+          to: updated.studentEmail,
+          recipientName: updated.studentName,
+          referenceNumber: updated.referenceNumber,
+          itemName: updated.itemName,
+          status: updated.status,
+        });
+        notificationSent = Boolean(mailRes?.sent);
+      } catch (mailErr) {
+        console.error('Case status notification email failed:', mailErr.message);
+      }
+    }
+
     return res.status(200).json({
       status: 'success',
       message: 'Lost report updated.',
       data: updated,
+      notificationSent,
     });
   } catch (err) {
     console.error('Error updating lost report:', err.message);
@@ -840,6 +867,23 @@ router.post('/resolve', adminApiLimiter, verifyAdminToken, async (req, res) => {
       console.error('Media cleanup warnings after resolution:', failedCleanups.length);
     }
 
+    // 5. Notify the student (best-effort; never blocks or fails a completed resolution)
+    let notificationSent = false;
+    if (lostReport.studentEmail) {
+      try {
+        const mailRes = await sendCaseResolvedNotificationEmail({
+          to: lostReport.studentEmail,
+          recipientName: lostReport.studentName,
+          referenceNumber: lostReport.referenceNumber,
+          itemName: lostReport.itemName,
+          resolvedCategory,
+        });
+        notificationSent = Boolean(mailRes?.sent);
+      } catch (mailErr) {
+        console.error('Case resolved notification email failed:', mailErr.message);
+      }
+    }
+
     return res.status(200).json({
       status: 'success',
       message:
@@ -848,6 +892,7 @@ router.post('/resolve', adminApiLimiter, verifyAdminToken, async (req, res) => {
           : 'Match confirmed. Sensitive data purged. Audit log created.',
       resolutionMode,
       auditDigest: caseRefDigest,
+      notificationSent,
       mediaCleanup: {
         total: mediaResults.length,
         deleted: mediaResults.filter((m) => m.deleted).length,

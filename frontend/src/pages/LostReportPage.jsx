@@ -297,8 +297,8 @@ export function LostReportPage() {
               </h2>
               <div className="form-grid form-grid-2">
                 <FormField id="studentName" label="Full name" value={formData.studentName} onChange={handleChange} error={errors.studentName} required maxLength={120} placeholder="Aarav Patel" autoComplete="name" disabled={isSubmitting} />
-                <FormField id="studentRollNumber" label="Roll number" value={formData.studentRollNumber} onChange={handleChange} error={errors.studentRollNumber} required maxLength={40} placeholder="22CS104" disabled={isSubmitting} />
-                <FormField id="studentEmail" label="College email" type="email" value={formData.studentEmail} onChange={handleChange} error={errors.studentEmail} required maxLength={180} placeholder="you@campus.edu" autoComplete="email" disabled={isSubmitting} />
+                <FormField id="studentRollNumber" label="Roll number" value={formData.studentRollNumber} onChange={handleChange} error={errors.studentRollNumber} required maxLength={40} placeholder="23Z332" disabled={isSubmitting} />
+                <FormField id="studentEmail" label="College email" type="email" value={formData.studentEmail} onChange={handleChange} error={errors.studentEmail} required maxLength={180} placeholder="example@psgtech.ac.in" autoComplete="email" disabled={isSubmitting} />
                 <FormField id="studentPhone" label="Phone" type="tel" value={formData.studentPhone} onChange={handleChange} error={errors.studentPhone} required maxLength={20} placeholder="+91 98765 43210" autoComplete="tel" disabled={isSubmitting} />
               </div>
 

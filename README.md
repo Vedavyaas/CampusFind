@@ -57,6 +57,17 @@ CampusFind/
 
 ## Local Setup
 
+### Automated Setup (Windows)
+Run the interactive setup/upgrade script to install or update system tools (Node.js LTS, Git), choose your Database (Option A: MongoDB Atlas, Option B: Local MongoDB) and Email provider (Option A: Resend API, Option B: SMTP + `nodemailer`), and install/upgrade npm packages:
+```powershell
+.\setup.ps1
+```
+
+To start both the backend and frontend together from one terminal:
+```powershell
+.\run_project.ps1
+```
+
 ### 1. Backend
 ```bash
 cd backend
